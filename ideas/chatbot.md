@@ -20,15 +20,18 @@ flowchart TB
   subgraph Platform["Shared multi-tenant chatbot platform"]
     Dashboard["Provider dashboard<br/>bot and connection management"]
     Auth["Tenant authentication and authorization"]
-    Bots["Tenant-scoped logical bots<br/>bot configuration and optional system instructions"]
-    Registry["Bot-scoped platform connections<br/>credentials, capabilities and destinations"]
+    Bots["Tenant-scoped logical bots<br/>configuration and optional system prompt"]
+    Registry["Bot-scoped platform connections<br/>credentials, capabilities and provider destinations"]
     EveChatSDK["EVE Chat SDK channel<br/>platform adapters, per-connection auth"]
-    Gateway["Unified gateway<br/>tenant/bot authorization and routing"]
-    Conversation["Bot-scoped canonical conversations and context"]
-    Runtime["Shared EVE runtime pool<br/>tenant- and bot-scoped agent sessions"]
+    Gateway["Unified gateway<br/>backend identity, authorization and routing"]
+    Conversation["Canonical conversation history<br/>isolated per conversation"]
+    Knowledge["Persistent shared bot context<br/>general knowledge from provider destinations only"]
+    Runtime["Shared EVE runtime pool<br/>conversation-aware agent sessions"]
     Scheduler["Durable scheduler and task workers"]
     Outbox["Authorized outbound dispatcher / outbox"]
     Tools["Common agent tools"]
+    Vault["Encrypted bot secret vault<br/>all conversations or selected provider destinations"]
+    Executor["Trusted API request executor<br/>conversation scope and approved API destination checks"]
     DB[("Shared PostgreSQL<br/>tenant-scoped records")]
     Blob[("Tenant-scoped attachment storage")]
     Auth --> Dashboard
@@ -37,20 +40,28 @@ flowchart TB
     Registry --> EveChatSDK
     EveChatSDK <--> Gateway
     Gateway --> Conversation
-    Conversation <--> Runtime
+    Conversation <-->|"authorized messages and opaque reply references"| Runtime
+    Runtime <-->|"authorized reads and provider-only updates"| Knowledge
     Runtime <--> Tools
+    Dashboard --> Vault
+    Runtime -->|"authorized API requests with secret references"| Executor
+    Vault -->|"server-side credential resolution"| Executor
     Runtime --> Outbox
     Scheduler <--> Runtime
     Dashboard <--> DB
     Bots <--> DB
     Gateway <--> DB
     Conversation <--> DB
-    Runtime <--> DB
+    Knowledge <--> DB
+    Runtime <-->|"scoped execution state"| DB
     Scheduler <--> DB
     Outbox <--> DB
     Outbox --> Gateway
     Conversation <--> Blob
   end
+  External["Tenant and third-party APIs<br/>external business records and capabilities"]
+  Executor <-->|"authorized credential-bearing requests"| External
+  Runtime <-->|"permitted ordinary API requests"| External
   IdentityA <-->|"adapter-managed events and delivery"| EveChatSDK
   IdentityB <-->|"adapter-managed events and delivery"| EveChatSDK
   IdentityN <-->|"adapter-managed events and delivery"| EveChatSDK
